@@ -1,0 +1,17 @@
+node_modules/
+dist/
+artifacts/
+cache/
+types/
+coverage/
+test-results/
+playwright-report/
+.env
+.env.*
+!.env.example
+.vercel/
+internal-docs/
+*.pem
+*.key
+*.log
+.DS_Store

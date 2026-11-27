@@ -1,0 +1,125 @@
+.app-shell {
+  --app-gutter: clamp(1rem, 3vw, 2.75rem);
+  display: grid;
+  grid-template-columns: 14.5rem minmax(0, 1fr);
+  min-height: 100svh;
+}
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  height: 100svh;
+  min-height: 0;
+  overflow-y: auto;
+  background: #13171c;
+  border-right: 1px solid var(--altair-line);
+}
+.app-sidebar-brand {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.3rem 1rem 1.1rem;
+  border-bottom: 1px solid var(--altair-line);
+}
+.app-sidebar-brand .altair-brand {
+  padding-inline: 0.35rem;
+}
+.app-sidebar-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1rem 0.75rem;
+}
+.app-sidebar nav {
+  display: grid;
+  gap: 0.25rem;
+}
+.app-sidebar nav a,
+.app-overview {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem 0.65rem;
+  color: var(--altair-muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.app-sidebar nav a {
+  border: 1px solid transparent;
+  border-left: 2px solid transparent;
+}
+.app-sidebar nav a:hover,
+.app-overview:hover {
+  color: var(--altair-white);
+  background: var(--altair-control);
+}
+.app-sidebar nav a[aria-current="page"] {
+  background: var(--altair-ink);
+  border-color: var(--altair-line);
+  border-left-color: var(--altair-orange);
+  color: var(--altair-white);
+}
+.app-sidebar nav a[aria-current="page"] svg {
+  color: var(--altair-orange);
+}
+.app-sidebar-footer {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: auto;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--altair-line);
+}
+.app-sidebar .wallet-button {
+  width: 100%;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.app-menu-toggle {
+  display: none;
+}
+.app-content {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+@media (max-width: 800px) {
+  .app-shell {
+    display: block;
+  }
+  .app-sidebar {
+    position: static;
+    height: auto;
+    overflow: visible;
+    border-right: 0;
+  }
+  .app-sidebar-brand {
+    padding: 0.55rem var(--app-gutter);
+  }
+  .app-sidebar-brand .altair-brand {
+    padding-inline: 0;
+  }
+  .app-menu-toggle {
+    display: inline-flex;
+    background: transparent;
+  }
+  .app-sidebar-content {
+    padding: 0.75rem var(--app-gutter);
+    border-bottom: 1px solid var(--altair-line);
+  }
+  .app-sidebar-content[data-open="false"] {
+    display: none;
+  }
+  .app-sidebar-footer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-sidebar .wallet-button {
+    padding-inline: 0.35rem;
+    gap: 0.35rem;
+  }
+}

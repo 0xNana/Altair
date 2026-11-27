@@ -1,0 +1,4 @@
+packages:
+  - packages/simulation
+allowBuilds:
+  esbuild: true

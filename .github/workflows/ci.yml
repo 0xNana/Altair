@@ -1,0 +1,27 @@
+name: verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    # Playwright 1.58.2 supports Chromium dependencies through Ubuntu 24.04.
+    # Keep this pinned while the project remains on that browser release.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.11.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
