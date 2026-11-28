@@ -203,3 +203,5 @@ Adapted the previous Hermes shop into the Altair shop shell. The hangar uses the
 - [x] Ran the native economy and Chrome regression suites serially. The economy suite and all eight browser tests passed.
 
 - [x] Removed the hangar header’s “Go to checkout” shortcut. The native economy suite verified the inline checkout. Unit tests, typecheck, production build, lint, formatting, and all eight Chrome regression tests passed.
+
+- [x] Published GitHub commit `445bc0a` to [Vercel production](https://altair-strait-run.vercel.app/app/shop). Chrome verified the live catalog, cart totals, removal, reload persistence, and Adena checkout entry at 390px and 1440px. The header checkout shortcut is absent. The production smoke test used the cart without submitting a transaction.
