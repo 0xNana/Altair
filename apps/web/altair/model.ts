@@ -216,11 +216,13 @@ export function date(seconds: number) {
 export function loadoutFrom(rows: Rows) {
   const appearance = { ...stockAppearance };
   const selected: Partial<Record<CosmeticSlot, string>> = {};
+  const styles: Partial<Record<CosmeticSlot, string>> = {};
   for (const [kind, id, style] of rows) {
     const cosmetic = cosmeticStyles[style];
     if (kind !== "livery" || !cosmetic) continue;
     appearance[cosmetic.slot] = cosmetic.value;
     selected[cosmetic.slot] = id;
+    styles[cosmetic.slot] = style;
   }
-  return { appearance, selected };
+  return { appearance, selected, styles };
 }

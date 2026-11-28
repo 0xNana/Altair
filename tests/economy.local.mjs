@@ -311,12 +311,12 @@ try {
     checkoutApprovals++;
     assert.deepEqual(
       messages.map(({ value }) => [value.func, value.send]),
-      [
-        ["BuyCosmetic", "2000000ugnot"],
-        ["BuyCosmetic", "7000000ugnot"],
-        ["BuyCosmetic", "10000000ugnot"],
-        ["BuyCosmetic", "9000000ugnot"],
-      ],
+      ["2000000ugnot", "7000000ugnot", "10000000ugnot", "9000000ugnot"].flatMap(
+        (price) => [
+          ["BuyCosmetic", price],
+          ["EquipCosmetic", ""],
+        ],
+      ),
     );
     return approveCheckout ? batch(signer, messages) : null;
   });
@@ -363,7 +363,7 @@ try {
   for (const [path, label] of [
     ["duel", "Create an invite"],
     ["weekly", "Fly this week"],
-    ["shop", "Azure"],
+    ["shop", "Parts catalog"],
   ]) {
     await page.goto(origin + "/app/" + path);
     await page.getByRole("heading", { name: new RegExp(label, "i") }).waitFor();
@@ -387,57 +387,52 @@ try {
     Engines: ["Stock engines", ["Halo Exhaust", 10], ["Ember Exhaust", 8]],
     Tail: ["Stock tail", ["Twin Scythe", 9]],
   };
+  const hangar = page.getByRole("region", { name: "Parts catalog" });
+  const workbench = page.getByRole("region", { name: "Your aircraft" });
+  const summary = page.getByRole("region", { name: "Build cart" });
+  const part = (name) =>
+    hangar.getByRole("button", { name: new RegExp("^" + name + " ") });
   for (const [slot, [stock, ...paid]] of Object.entries(shopCards)) {
-    await page.getByRole("button", { name: slot, exact: true }).click();
-    await page
-      .getByRole("region", { name: stock, exact: true })
-      .getByText("Included")
-      .waitFor();
+    await hangar.getByRole("button", { name: slot, exact: true }).click();
+    await part(stock).getByText("Equipped").waitFor();
     for (const [name, amount] of paid) {
-      const card = page.getByRole("region", { name, exact: true });
-      await card.getByText(amount + " GNOT", { exact: true }).waitFor();
-      await card.locator("img").evaluate((image) => image.decode());
+      await part(name)
+        .getByText(amount + " GNOT", { exact: true })
+        .waitFor();
     }
   }
-  const order = [
-    ["Paint", "Azure livery"],
-    ["Wings", "Broad Sweep"],
-    ["Engines", "Halo Exhaust"],
-    ["Tail", "Twin Scythe"],
-  ];
-  for (const [slot, name] of order) {
-    await page.getByRole("button", { name: slot, exact: true }).click();
-    const card = page.getByRole("region", { name, exact: true });
-    await card.getByRole("button", { name: "Add to cart" }).click();
-    assert.ok(await card.getByRole("button", { name: "In cart" }).isDisabled());
+  const order = ["Azure livery", "Broad Sweep", "Halo Exhaust", "Twin Scythe"];
+  await hangar.getByRole("button", { name: "All", exact: true }).click();
+  for (const name of order) {
+    await part(name).click();
+    assert.equal(await part(name).getAttribute("aria-pressed"), "true");
   }
-  await page
-    .getByRole("region", { name: "Twin Scythe", exact: true })
-    .getByRole("button", { name: "In cart" })
+  await workbench
+    .getByRole("img", {
+      name: "Aircraft preview with Twin Scythe in Azure livery",
+    })
     .waitFor();
-  await page.getByRole("link", { name: "Cart (4) · 28 GNOT" }).click();
-  await page.reload();
-  const summary = page.getByRole("region", { name: "Order summary" });
   await summary.getByText("28 GNOT", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Remove Twin Scythe" }).click();
+  assert.equal(
+    await page.getByRole("link", { name: /Go to checkout/ }).count(),
+    0,
+  );
+  await page.reload();
+  await summary.getByText("28 GNOT", { exact: true }).waitFor();
+  await summary.getByRole("button", { name: "Remove Twin Scythe" }).click();
   await summary.getByText("19 GNOT", { exact: true }).waitFor();
-  await page.getByRole("link", { name: "Back to aircraft shop" }).click();
-  await page.getByRole("button", { name: "Tail", exact: true }).click();
-  await page
-    .getByRole("region", { name: "Twin Scythe", exact: true })
-    .getByRole("button", { name: "Add to cart" })
-    .click();
-  await page.getByRole("link", { name: "Cart (4) · 28 GNOT" }).click();
-  await page.getByRole("button", { name: "Buy in Adena" }).click();
+  await part("Twin Scythe").click();
+  await summary.getByRole("button", { name: "Pay 28 GNOT" }).click();
   await page.getByRole("alert").getByText("Approval declined.").waitFor();
   await summary.getByText("28 GNOT", { exact: true }).waitFor();
   assert.equal(await balance(), baseline);
   approveCheckout = true;
-  await page.getByRole("button", { name: "Buy in Adena" }).click();
-  const confirmation = page.getByRole("heading", {
-    name: "Purchase confirmed",
-  });
-  const purchaseError = page.getByRole("alert");
+  await summary.getByRole("button", { name: "Pay 28 GNOT" }).click();
+  const confirmation = summary.getByText(
+    "Purchase confirmed. New parts are equipped.",
+    { exact: false },
+  );
+  const purchaseError = summary.getByRole("alert");
   await confirmation.or(purchaseError).first().waitFor();
   if (!(await confirmation.isVisible())) {
     assert.fail(
@@ -448,25 +443,15 @@ try {
     );
   }
   assert.equal(checkoutApprovals, 2, "One Adena approval per checkout attempt");
-  await page.getByRole("link", { name: "Go to shop" }).click();
-  await page.getByRole("link", { name: "Cart (0)" }).waitFor();
-  for (const [slot, name] of order) {
-    await page.getByRole("button", { name: slot, exact: true }).click();
-    const card = page.getByRole("region", { name, exact: true });
-    await card.getByRole("button", { name: "Equip " + name }).click();
-    await card.getByText("Equipped", { exact: true }).waitFor();
-  }
+  await summary.getByText("0 GNOT", { exact: true }).waitFor();
+  for (const name of order) await part(name).getByText("Equipped").waitFor();
   assert.deepEqual(
     (await view("livery/" + alice.address)).map((row) => row[2]),
     ["azure", "broad-sweep", "halo-exhaust", "twin-scythe"],
   );
-  await page.getByRole("button", { name: "Engines", exact: true }).click();
-  await page.getByRole("button", { name: "Equip stock engines" }).click();
-  const stock = page.getByRole("region", {
-    name: "Stock engines",
-    exact: true,
-  });
-  await stock.getByText("Equipped", { exact: true }).waitFor();
+  await part("Stock engines").click();
+  await workbench.getByRole("button", { name: "Equip Stock engines" }).click();
+  await part("Stock engines").getByText("Equipped").waitFor();
   assert.deepEqual(
     (await view("livery/" + alice.address)).map((row) => row[2]),
     ["azure", "broad-sweep", "twin-scythe"],
@@ -508,7 +493,7 @@ try {
   tx(bob, "EquipCosmetic", [1], "", "cosmetic is not owned");
   assert.equal(await balance(), baseline + cosmeticRevenue);
   console.log(
-    "Chrome verified persistent cart, one native checkout, exact payment, atomic rollback, and independent equip slots.",
+    "Chrome verified persistent cart, one native checkout with automatic equip, exact payment, atomic rollback, and stock reset.",
   );
   await page.goto(origin + "/app/duel");
   await page.getByLabel("Rival pilot address").fill(bob.address);

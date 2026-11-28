@@ -168,6 +168,22 @@ export async function readView(path: string, signal?: AbortSignal) {
     .map((line) => line.split("|"));
 }
 
+export async function readNativeBalance(address: string, signal?: AbortSignal) {
+  if (!addressPattern.test(address)) throw new Error("Invalid pilot address.");
+  await checkNetwork();
+  const { response } = await rpcResult<{
+    response: { ResponseBase: { Data?: string; Error?: unknown } };
+  }>(
+    "abci_query",
+    { path: JSON.stringify("bank/balances/" + address) },
+    signal,
+  );
+  if (response.ResponseBase.Error)
+    throw new Error("Couldn’t check your GNOT balance.");
+  const balances = atob(response.ResponseBase.Data ?? "");
+  return BigInt(balances.match(/(?:^|[,\s"])(\d+)ugnot\b/)?.[1] ?? "0");
+}
+
 export function hashForLink(hash: string) {
   if (hashPattern.test(hash)) return hash.toUpperCase();
   const bytes = atob(hash);

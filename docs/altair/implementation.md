@@ -193,3 +193,13 @@ Added a session cart across the four shop categories and a checkout with item re
 - [x] Passed unit tests, typecheck, build, lint, formatting, and the native browser economy suite. A local Gno checkout bought four items in a single transaction for 28 GNOT. A batch that included an owned item reverted the other purchase and all item payments. Chrome verified cart totals, removal, and persistence at 320px and 1440px.
 - [x] Published the checkout from GitHub main commit `c606477` to [Vercel production](https://altair-strait-run.vercel.app/app/shop). Verified the public cart, total, removal, and persistence at 320px and 1440px. All eight Chrome regression tests passed, along with Gno tests and lint.
 - [x] Onyx accepted Azure and Broad Sweep in a single 9 GNOT dry run. The full catalog dry run reported insufficient coins for the test signer. Neither dry run broadcast a purchase.
+
+## Hermes-style aircraft hangar
+
+Adapted the previous Hermes shop into the Altair shop shell. The hangar uses the same three-area workbench, filterable parts catalog, and inline build cart. Players can drag the 3D aircraft or use front, side, rear, and rotate controls. Selecting a paid unowned part updates its slot in the preview and cart. Checkout checks the connected pilot's GNOT balance and purchases and equips the build in a single Adena approval.
+
+- [x] Chrome verified the preview and inline checkout interactions at 320px, 390px, and 1440px. The native economy suite confirmed purchase and equip for four slots, a total of 28 GNOT, failure rollback, and resetting one slot to stock. Unit tests, typecheck, production build, lint, and formatting passed. The build reports the existing Three.js bundle-size warning.
+
+- [x] Ran the native economy and Chrome regression suites serially. The economy suite and all eight browser tests passed.
+
+- [x] Removed the hangar header’s “Go to checkout” shortcut. The native economy suite verified the inline checkout. Unit tests, typecheck, production build, lint, formatting, and all eight Chrome regression tests passed.

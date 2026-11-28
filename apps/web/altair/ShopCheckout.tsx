@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ShoppingCart } from "lucide-react";
+import { X } from "lucide-react";
 import { cosmeticStyles, slotLabels } from "./catalog.mjs";
 import {
   checkDelivery,
+  readNativeBalance,
   sendCalls,
   TransactionRejected,
   transactionLink,
 } from "./chain";
 import { gnotAmount } from "./model";
 import { cartTotal, validateCart, type Cart } from "./shop-cart";
-import { Page, message, type Status } from "./views";
+import { message, type Status } from "./views";
 
 export function ShopCheckout({
   cart,
@@ -19,6 +20,8 @@ export function ShopCheckout({
   canWrite,
   connect,
   connecting,
+  setSigning,
+  onPurchased,
 }: {
   cart: Cart;
   updateCart: (next: Cart) => void;
@@ -27,6 +30,8 @@ export function ShopCheckout({
   canWrite: boolean;
   connect: () => Promise<void>;
   connecting: boolean;
+  setSigning: (busy: boolean) => void;
+  onPurchased: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,6 +40,7 @@ export function ShopCheckout({
     lines: Cart["lines"];
     pilot?: string;
     problems?: Map<string, string>;
+    balance?: bigint;
     error?: string;
   }>();
   const pending = cart.checkoutHash;
@@ -47,17 +53,21 @@ export function ShopCheckout({
   useEffect(() => {
     if (!cart.lines.length || pending) return;
     const controller = new AbortController();
-    void validateCart(cart.lines, pilot, controller.signal).then(
-      (problems) => {
+    void Promise.all([
+      validateCart(cart.lines, pilot, controller.signal),
+      pilot ? readNativeBalance(pilot, controller.signal) : undefined,
+    ]).then(
+      ([problems, balance]) => {
         if (!controller.signal.aborted)
-          setValidation({ lines: cart.lines, pilot, problems });
+          setValidation({ lines: cart.lines, pilot, problems, balance });
       },
       () => {
         if (!controller.signal.aborted)
           setValidation({
             lines: cart.lines,
             pilot,
-            error: "Couldn’t verify the catalog. Reload checkout to try again.",
+            error:
+              "Couldn’t verify the cart or wallet balance. Reload to try again.",
           });
       },
     );
@@ -75,6 +85,7 @@ export function ShopCheckout({
           if (controller.signal.aborted) return;
           setReceipt(pending);
           updateCart({ lines: [] });
+          onPurchased();
           return;
         }
       } catch (error) {
@@ -92,7 +103,7 @@ export function ShopCheckout({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [cart.lines, pending, updateCart]);
+  }, [cart.lines, pending, updateCart, onPurchased]);
 
   async function checkout() {
     if (
@@ -106,176 +117,145 @@ export function ShopCheckout({
     )
       return;
     setBusy(true);
+    setSigning(true);
+    setReceipt(undefined);
     setError("");
     try {
-      const problems = await validateCart(cart.lines, pilot);
-      if (problems.size) {
-        setValidation({ lines: cart.lines, pilot, problems });
-        setError(
-          "The cart changed. Remove the unavailable items before checking out.",
-        );
+      const [problems, balance] = await Promise.all([
+        validateCart(cart.lines, pilot),
+        readNativeBalance(pilot),
+      ]);
+      if (problems.size || balance < total) {
+        setValidation({ lines: cart.lines, pilot, problems, balance });
         return;
       }
       const hash = await sendCalls(
         pilot,
-        cart.lines.map(({ id, price }) => ({
-          fn: "BuyCosmetic",
-          args: [id],
-          amount: BigInt(price),
-        })),
+        cart.lines.flatMap(({ id, price }) => [
+          { fn: "BuyCosmetic", args: [id], amount: BigInt(price) },
+          { fn: "EquipCosmetic", args: [id], amount: 0n },
+        ]),
       );
       updateCart({ lines: cart.lines, checkoutHash: hash });
     } catch (error) {
       setError(message(error));
     } finally {
       setBusy(false);
+      setSigning(false);
     }
   }
 
   return (
-    <Page
-      title="Checkout"
-      description="Review your aircraft cosmetics and pay in one Adena transaction."
-    >
-      <a className="shop-back" href="/app/shop">
-        <ArrowLeft size={17} aria-hidden="true" /> Back to aircraft shop
-      </a>
-      {receipt ? (
-        <section className="altair-panel" aria-labelledby="checkout-success">
-          <h2 id="checkout-success">Purchase confirmed</h2>
-          <p role="status">Your cosmetics are ready to equip in the shop.</p>
-          <div className="altair-actions">
-            <a className="altair-primary" href="/app/shop">
-              Go to shop
-            </a>
-            <a href={transactionLink(receipt)} target="_blank" rel="noreferrer">
-              View transaction
-            </a>
-          </div>
-        </section>
-      ) : cart.lines.length ? (
-        <div className="shop-checkout-layout">
-          <section className="altair-panel" aria-labelledby="cart-items">
-            <h2 id="cart-items">Your cart</h2>
-            <ul className="shop-cart-items">
-              {cart.lines.map((line) => {
-                const style = cosmeticStyles[line.style];
-                const problem = current?.problems?.get(line.id);
-                return (
-                  <li key={line.id}>
-                    <img
-                      src={`/art/liveries/${line.style}.webp`}
-                      alt=""
-                      width={80}
-                      height={50}
-                    />
-                    <div>
-                      <strong>{style.label}</strong>
-                      <span className="shop-cart-item-detail">
-                        {slotLabels[style.slot]}
-                      </span>
-                      {problem && (
-                        <span className="shop-cart-item-detail">{problem}</span>
-                      )}
-                    </div>
-                    <strong>{gnotAmount(line.price)}</strong>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${style.label}`}
-                      disabled={busy || Boolean(pending)}
-                      onClick={() => {
-                        setError("");
-                        updateCart({
-                          lines: cart.lines.filter(
-                            (item) => item.id !== line.id,
-                          ),
-                        });
-                      }}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-          <section
-            className="altair-panel shop-order-summary"
-            aria-labelledby="order-summary"
-          >
-            <h2 id="order-summary">Order summary</h2>
-            <p className="shop-order-total">
-              <span>
-                Total · {cart.lines.length}{" "}
-                {cart.lines.length === 1 ? "item" : "items"}
-              </span>
-              <strong>{gnotAmount(total)}</strong>
-            </p>
-            <p>Adena shows network fees separately before you approve.</p>
-            {status?.paused && <p role="status">Cosmetic sales are paused.</p>}
-            {error && <p role="alert">{error}</p>}
-            {pending ? (
-              <p role="status">
-                Checkout submitted. Waiting for Onyx confirmation.{" "}
-                <a
-                  href={transactionLink(pending)}
-                  target="_blank"
-                  rel="noreferrer"
+    <section className="altair-panel hangar-cart" aria-labelledby="hangar-cart">
+      <h2 id="hangar-cart" tabIndex={-1}>
+        Build cart
+      </h2>
+      {cart.lines.length ? (
+        <ul>
+          {cart.lines.map((line) => {
+            const style = cosmeticStyles[line.style];
+            const problem = current?.problems?.get(line.id);
+            return (
+              <li key={line.id}>
+                <span>
+                  <strong>{style.label}</strong>
+                  <small>{slotLabels[style.slot]}</small>
+                  {problem && <small>{problem}</small>}
+                </span>
+                <span>{gnotAmount(line.price)}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove ${style.label}`}
+                  disabled={busy || Boolean(pending)}
+                  onClick={() => {
+                    setError("");
+                    updateCart({
+                      lines: cart.lines.filter((item) => item.id !== line.id),
+                    });
+                  }}
                 >
-                  View transaction
-                </a>
-              </p>
-            ) : (
-              <>
-                {current?.error && <p role="alert">{current.error}</p>}
-                {!current && (
-                  <p role="status">Checking catalog prices and availability…</p>
-                )}
-                {!!current?.problems?.size && (
-                  <p role="status">Remove the flagged items to continue.</p>
-                )}
-                {pilot ? (
-                  <button
-                    type="button"
-                    className="altair-primary"
-                    disabled={
-                      !canWrite ||
-                      !status ||
-                      status.paused ||
-                      busy ||
-                      !current?.problems ||
-                      current.problems.size > 0
-                    }
-                    onClick={() => void checkout()}
-                  >
-                    {busy ? "Waiting for Adena…" : "Buy in Adena"}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="altair-primary"
-                    onClick={() => void connect()}
-                    disabled={connecting}
-                  >
-                    {connecting ? "Connecting…" : "Connect Adena to check out"}
-                  </button>
-                )}
-              </>
-            )}
-          </section>
-        </div>
-      ) : (
-        <section
-          className="altair-panel shop-cart-empty"
-          aria-labelledby="checkout-empty"
-        >
-          <ShoppingCart size={28} aria-hidden="true" />
-          <h2 id="checkout-empty">Your cart is empty</h2>
-          <a className="altair-primary" href="/app/shop">
-            Browse aircraft parts
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : !receipt ? (
+        <p>Select an unowned part to add it to your cart.</p>
+      ) : null}
+      <p className="hangar-cart-total" aria-live="polite">
+        Total <strong>{gnotAmount(total)}</strong>
+      </p>
+      {receipt && !cart.lines.length && (
+        <p role="status">
+          Purchase confirmed. New parts are equipped.{" "}
+          <a href={transactionLink(receipt)} target="_blank" rel="noreferrer">
+            View transaction
           </a>
-        </section>
+        </p>
       )}
-    </Page>
+      {status?.paused && <p role="status">Cosmetic sales are paused.</p>}
+      {error && <p role="alert">{error}</p>}
+      {pending ? (
+        <p role="status">
+          Checkout submitted. Waiting for confirmation.{" "}
+          <a href={transactionLink(pending)} target="_blank" rel="noreferrer">
+            View transaction
+          </a>
+        </p>
+      ) : (
+        cart.lines.length > 0 && (
+          <>
+            {current?.error && <p role="alert">{current.error}</p>}
+            {!current && (
+              <p role="status">Checking catalog prices and availability…</p>
+            )}
+            {!!current?.problems?.size && (
+              <p role="status">Remove the flagged items to continue.</p>
+            )}
+            {pilot ? (
+              <>
+                {current?.balance !== undefined && (
+                  <p>Wallet balance {gnotAmount(current.balance)}</p>
+                )}
+                {current?.balance !== undefined && current.balance < total && (
+                  <p role="status">
+                    Add {gnotAmount(total - current.balance)} to cover the cart
+                    total.
+                  </p>
+                )}
+                <p>Adena shows network fees before approval.</p>
+                <button
+                  type="button"
+                  className="altair-primary hangar-buy"
+                  disabled={
+                    !canWrite ||
+                    !status ||
+                    status.paused ||
+                    busy ||
+                    !current?.problems ||
+                    current.balance === undefined ||
+                    current.balance < total ||
+                    current.problems.size > 0
+                  }
+                  onClick={() => void checkout()}
+                >
+                  {busy ? "Waiting for Adena…" : `Pay ${gnotAmount(total)}`}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="altair-primary hangar-buy"
+                onClick={() => void connect()}
+                disabled={connecting}
+              >
+                {connecting ? "Connecting…" : "Connect Adena to checkout"}
+              </button>
+            )}
+          </>
+        )
+      )}
+    </section>
   );
 }
