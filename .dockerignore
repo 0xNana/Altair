@@ -1,0 +1,11 @@
+**
+!apps/
+!apps/altair-verifier/
+!apps/altair-verifier/*.mjs
+!apps/altair-verifier/*.sh
+!apps/altair-verifier/Dockerfile
+!packages/
+!packages/simulation/
+!packages/simulation/src/
+!packages/simulation/src/**
+apps/altair-verifier/*.test.mjs

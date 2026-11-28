@@ -26,6 +26,7 @@ const defaultShares = [30, 18, 13, 10, 8, 6, 5, 4, 3, 3];
 
 export function Weekly({
   status,
+  appearance,
   pilot,
   revision,
   canWrite,
@@ -158,6 +159,7 @@ export function Weekly({
                     fallback={<p role="status">Loading the flight stage…</p>}
                   >
                     <RankedFlight
+                      appearance={appearance}
                       seed={data.seed}
                       mode="weekly"
                       submit={async (replay) => {

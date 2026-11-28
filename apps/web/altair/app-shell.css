@@ -13,7 +13,7 @@
   height: 100svh;
   min-height: 0;
   overflow-y: auto;
-  background: #13171c;
+  background: var(--altair-chrome);
   border-right: 1px solid var(--altair-line);
 }
 .app-sidebar-brand {

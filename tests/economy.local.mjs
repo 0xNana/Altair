@@ -6,7 +6,7 @@ import {
   sign,
 } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -100,6 +100,69 @@ async function query(path, data = "") {
   const { Error: error, Data } = result.response.ResponseBase;
   assert.ok(!error, "RPC read failed");
   return Buffer.from(Data ?? "", "base64").toString();
+}
+async function batch(pilot, messages, rejected) {
+  const data = JSON.parse(await query("auth/accounts/" + pilot.address));
+  const account = data.BaseAccount ?? data;
+  assert.equal(
+    account.address,
+    pilot.address,
+    "Unexpected signer account response.",
+  );
+  const document = join(home, "checkout.json");
+  writeFileSync(
+    document,
+    JSON.stringify({
+      msg: messages.map(({ type, value }) => ({ "@type": type, ...value })),
+      fee: { gas_wanted: "60000000", gas_fee: "2000000ugnot" },
+      signatures: [],
+      memo: "",
+    }),
+    { mode: 0o600 },
+  );
+  const signed = spawnSync(
+    "gnokey",
+    [
+      "sign",
+      "-home",
+      home,
+      "-chainid",
+      chain,
+      "-tx-path",
+      document,
+      "-account-number",
+      String(account.account_number ?? 0),
+      "-account-sequence",
+      String(account.sequence ?? 0),
+      "-insecure-password-stdin",
+      pilot.name,
+    ],
+    { input: password + "\n", encoding: "utf8", timeout: 25000 },
+  );
+  assert.equal(
+    signed.status,
+    0,
+    "Could not sign the native checkout transaction.",
+  );
+  const result = spawnSync("gnokey", ["broadcast", "-remote", rpc, document], {
+    encoding: "utf8",
+    timeout: 25000,
+  });
+  const output = result.stdout + result.stderr;
+  if (rejected) {
+    assert.ok(
+      output.includes(rejected),
+      "The invalid checkout should fail atomically: " +
+        output.slice(-1200).replace(/\bg1[0-9a-z]{38}\b/g, "[address]"),
+    );
+  } else {
+    assert.ok(
+      result.status === 0 && output.includes("OK!"),
+      "The native checkout did not commit: " +
+        output.slice(-700).replace(/\bg1[0-9a-z]{38}\b/g, "[address]"),
+    );
+  }
+  return output.match(/^TX HASH:\s+([A-Za-z0-9+/]{43}=)$/m)?.[1];
 }
 const view = async (p) =>
   (await query("vm/qrender", realm + ":" + p))
@@ -219,7 +282,7 @@ try {
   );
   assert.equal(Number(week[3]), 345600 + (Number(id) + 1) * 604800);
   const liveries = (await view("shop/0/-")).filter(([type]) => type === "item");
-  assert.equal(liveries.length, 3);
+  assert.equal(liveries.length, 13);
   assert.ok(
     liveries.every((row) => row[4] === week[2] && row[6] === "true"),
     "Every livery was listed for immediate sale at launch",
@@ -232,13 +295,30 @@ try {
     address: browserPilot,
     chainId: chain,
   }));
-  await page.exposeFunction("acceptanceWalletCall", (request) => {
-    const { caller, func, args, send, pkg_path } = request.messages[0].value;
-    assert.equal(caller, browserPilot);
-    assert.equal(pkg_path, realm);
-    const signer = [alice, bob].find(({ address }) => address === caller);
+  let approveCheckout = false;
+  let checkoutApprovals = 0;
+  await page.exposeFunction("acceptanceWalletCall", async ({ messages }) => {
+    for (const { value } of messages) {
+      assert.equal(value.caller, browserPilot);
+      assert.equal(value.pkg_path, realm);
+    }
+    const signer = [alice, bob].find(({ address }) => address === browserPilot);
     assert.ok(signer, "Unknown local transaction signer.");
-    return tx(signer, func, args, send);
+    if (messages.length === 1) {
+      const { func, args, send } = messages[0].value;
+      return tx(signer, func, args, send);
+    }
+    checkoutApprovals++;
+    assert.deepEqual(
+      messages.map(({ value }) => [value.func, value.send]),
+      [
+        ["BuyCosmetic", "2000000ugnot"],
+        ["BuyCosmetic", "7000000ugnot"],
+        ["BuyCosmetic", "10000000ugnot"],
+        ["BuyCosmetic", "9000000ugnot"],
+      ],
+    );
+    return approveCheckout ? batch(signer, messages) : null;
   });
   await page.exposeFunction("acceptanceWalletSign", ({ signer, data }) => {
     assert.equal(signer, a.pilot);
@@ -256,10 +336,12 @@ try {
         sessionStorage.getItem("acceptance-adena-connected")
           ? { code: 0, data: await window.acceptanceAccount() }
           : { code: 1 },
-      DoContract: async (request) => ({
-        code: 0,
-        data: { hash: await window.acceptanceWalletCall(request) },
-      }),
+      DoContract: async (request) => {
+        const hash = await window.acceptanceWalletCall(request);
+        return hash
+          ? { code: 0, data: { hash } }
+          : { code: 1, message: "Approval declined." };
+      },
       SignArbitrary: async (request) => ({
         code: 0,
         data: { signature: await window.acceptanceWalletSign(request) },
@@ -289,24 +371,144 @@ try {
       .getByText("Live game data is unavailable.")
       .waitFor({ state: "hidden" });
   }
-  const livery = page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Azure livery" }) });
-  await livery.getByRole("button", { name: "Review purchase" }).click();
-  await livery.getByRole("button", { name: "Confirm in Adena" }).click();
-  await page.getByText("Transaction confirmed.", { exact: false }).waitFor();
-  await livery.getByRole("button", { name: "Equip livery" }).click();
-  await livery.getByRole("link", { name: "Fly with this livery" }).waitFor();
-  console.log(
-    "Chrome verified the populated native screens and committed purchase and equip from the shop UI.",
+  const shopCards = {
+    Paint: [
+      "Standard paint",
+      ["Azure livery", 2],
+      ["Ember livery", 3],
+      ["Frost livery", 5],
+      ["Signal Red", 2],
+      ["Solar Gold", 5],
+      ["Glacier Blue", 3],
+      ["Arctic White", 4],
+      ["Carbon Black", 5],
+    ],
+    Wings: ["Stock wings", ["Broad Sweep", 7], ["Short Sweep", 5]],
+    Engines: ["Stock engines", ["Halo Exhaust", 10], ["Ember Exhaust", 8]],
+    Tail: ["Stock tail", ["Twin Scythe", 9]],
+  };
+  for (const [slot, [stock, ...paid]] of Object.entries(shopCards)) {
+    await page.getByRole("button", { name: slot, exact: true }).click();
+    await page
+      .getByRole("region", { name: stock, exact: true })
+      .getByText("Included")
+      .waitFor();
+    for (const [name, amount] of paid) {
+      const card = page.getByRole("region", { name, exact: true });
+      await card.getByText(amount + " GNOT", { exact: true }).waitFor();
+      await card.locator("img").evaluate((image) => image.decode());
+    }
+  }
+  const order = [
+    ["Paint", "Azure livery"],
+    ["Wings", "Broad Sweep"],
+    ["Engines", "Halo Exhaust"],
+    ["Tail", "Twin Scythe"],
+  ];
+  for (const [slot, name] of order) {
+    await page.getByRole("button", { name: slot, exact: true }).click();
+    const card = page.getByRole("region", { name, exact: true });
+    await card.getByRole("button", { name: "Add to cart" }).click();
+    assert.ok(await card.getByRole("button", { name: "In cart" }).isDisabled());
+  }
+  await page
+    .getByRole("region", { name: "Twin Scythe", exact: true })
+    .getByRole("button", { name: "In cart" })
+    .waitFor();
+  await page.getByRole("link", { name: "Cart (4) · 28 GNOT" }).click();
+  await page.reload();
+  const summary = page.getByRole("region", { name: "Order summary" });
+  await summary.getByText("28 GNOT", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Remove Twin Scythe" }).click();
+  await summary.getByText("19 GNOT", { exact: true }).waitFor();
+  await page.getByRole("link", { name: "Back to aircraft shop" }).click();
+  await page.getByRole("button", { name: "Tail", exact: true }).click();
+  await page
+    .getByRole("region", { name: "Twin Scythe", exact: true })
+    .getByRole("button", { name: "Add to cart" })
+    .click();
+  await page.getByRole("link", { name: "Cart (4) · 28 GNOT" }).click();
+  await page.getByRole("button", { name: "Buy in Adena" }).click();
+  await page.getByRole("alert").getByText("Approval declined.").waitFor();
+  await summary.getByText("28 GNOT", { exact: true }).waitFor();
+  assert.equal(await balance(), baseline);
+  approveCheckout = true;
+  await page.getByRole("button", { name: "Buy in Adena" }).click();
+  const confirmation = page.getByRole("heading", {
+    name: "Purchase confirmed",
+  });
+  const purchaseError = page.getByRole("alert");
+  await confirmation.or(purchaseError).first().waitFor();
+  if (!(await confirmation.isVisible())) {
+    assert.fail(
+      (await purchaseError.textContent())?.replace(
+        /\bg1[0-9a-z]{38}\b/g,
+        "[address]",
+      ),
+    );
+  }
+  assert.equal(checkoutApprovals, 2, "One Adena approval per checkout attempt");
+  await page.getByRole("link", { name: "Go to shop" }).click();
+  await page.getByRole("link", { name: "Cart (0)" }).waitFor();
+  for (const [slot, name] of order) {
+    await page.getByRole("button", { name: slot, exact: true }).click();
+    const card = page.getByRole("region", { name, exact: true });
+    await card.getByRole("button", { name: "Equip " + name }).click();
+    await card.getByText("Equipped", { exact: true }).waitFor();
+  }
+  assert.deepEqual(
+    (await view("livery/" + alice.address)).map((row) => row[2]),
+    ["azure", "broad-sweep", "halo-exhaust", "twin-scythe"],
   );
-  assert.equal(await balance(), baseline + 1000);
-  tx(alice, "BuyCosmetic", [1], "1000ugnot", "cosmetic already owned");
-  assert.equal(await balance(), baseline + 1000);
+  await page.getByRole("button", { name: "Engines", exact: true }).click();
+  await page.getByRole("button", { name: "Equip stock engines" }).click();
+  const stock = page.getByRole("region", {
+    name: "Stock engines",
+    exact: true,
+  });
+  await stock.getByText("Equipped", { exact: true }).waitFor();
+  assert.deepEqual(
+    (await view("livery/" + alice.address)).map((row) => row[2]),
+    ["azure", "broad-sweep", "twin-scythe"],
+  );
+  const cosmeticRevenue = 28_000_000;
+  assert.equal(await balance(), baseline + cosmeticRevenue);
+  await batch(
+    alice,
+    [
+      {
+        type: "/vm.m_call",
+        value: {
+          caller: alice.address,
+          send: "5000000ugnot",
+          pkg_path: realm,
+          func: "BuyCosmetic",
+          args: ["8"],
+        },
+      },
+      {
+        type: "/vm.m_call",
+        value: {
+          caller: alice.address,
+          send: "2000000ugnot",
+          pkg_path: realm,
+          func: "BuyCosmetic",
+          args: ["1"],
+        },
+      },
+    ],
+    "cosmetic already owned",
+  );
   assert.ok(
-    (await view("livery/" + alice.address)).some((row) =>
-      row.includes("azure"),
+    !(await view("shop/0/" + alice.address)).some(
+      (row) => row[0] === "purchase" && row[1] === "8",
     ),
+  );
+  tx(alice, "BuyCosmetic", [1], "2000000ugnot", "cosmetic already owned");
+  tx(bob, "EquipCosmetic", [1], "", "cosmetic is not owned");
+  assert.equal(await balance(), baseline + cosmeticRevenue);
+  console.log(
+    "Chrome verified persistent cart, one native checkout, exact payment, atomic rollback, and independent equip slots.",
   );
   await page.goto(origin + "/app/duel");
   await page.getByLabel("Rival pilot address").fill(bob.address);
@@ -321,7 +523,7 @@ try {
   await page
     .getByText("The rival’s matching deposit is confirmed.", { exact: false })
     .waitFor();
-  assert.equal(await balance(), baseline + 1106);
+  assert.equal(await balance(), baseline + cosmeticRevenue + 106);
   const [d] = await view("duel/1");
   const fl = [replay(Number(d[5]), 0), replay(Number(d[5]), 2)];
   assert.notEqual(fl[0].score, fl[1].score);
@@ -358,15 +560,15 @@ try {
     .getByText("Your credit: 96 ugnot · Claimed", { exact: true })
     .waitFor();
   tx(winner, "ClaimDuel", [1]);
-  assert.equal(await balance(), baseline + 1010);
+  assert.equal(await balance(), baseline + cosmeticRevenue + 10);
   const [accounting] = await view("weekly/" + id + "/0/-");
   assert.deepEqual(accounting.slice(10, 16), [
-    "1000",
+    "28000000",
     "10",
     "0",
-    "1010",
-    "505",
-    "505",
+    "28000010",
+    "14000005",
+    "14000005",
   ]);
   console.log(
     "Real Gno transactions verified purchase, duplicate rollback, equip, duel attestations, 96 ugnot payout, one claim, and 50/50 fees.",

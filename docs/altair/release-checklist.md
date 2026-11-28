@@ -5,9 +5,10 @@
 The submission target is a public Altair build backed by the Gno.land Onyx testnet. The [DoraHacks event page](https://dorahacks.io/hackathon/gnome-tavern/detail) is the submission entry point.
 
 - [x] Read-only Onyx preflight on November 27, 2026 confirmed chain ID `onyx-1`, browser CORS on the public RPC, and the presence of the realm's `gno.land/p/nt/avl/v0` dependency.
-- [ ] Confirm the deployer's public address and namespace. The local package path `gno.land/r/altair/competition` did not resolve on Onyx. Use `gno.land/r/<deployer-address>/competition` unless the deployer already controls a named namespace.
-- [x] Funded separate deployer and weekly sponsor accounts. Deployed `competition/v2`, registered the duel verifier, and opened the current week and all three liveries immediately. See the [deployment receipts](implementation.md#immediate-opening-on-onyx).
-- [ ] Host the browser build and persistent HTTPS verifier. Verify Adena connection, one confirmed ranked score, one livery purchase and equip, and a duel with two wallets on Onyx. Save the public transaction hashes.
+- [x] Published under the deployer's address-based Onyx namespace.
+- [x] Funded separate deployer and weekly sponsor accounts. The public app and verifier use `competition/v3`, with the current weekly league and 13 purchasable aircraft cosmetics. See the [rollout record](implementation.md#aircraft-shop-and-loadouts-on-onyx).
+- [x] Hosted the browser build on Vercel and the HTTPS verifier on Fly. See the [hosting record](implementation.md#public-vercel-and-fly-deployment).
+- [ ] Verify Adena connection, one confirmed ranked score, one livery purchase and equip, and a duel with two wallets on the public build. Save the Onyx receipts.
 - [ ] Submit the public repository, README, playable URL, Onyx realm link, and short demo video.
 
 ## Publication review

@@ -1,14 +1,8 @@
 import { useState } from "react";
 import { addressPattern } from "./chain";
 import { DuelHistory } from "./Duel";
-import {
-  amount,
-  date,
-  liveryStyles,
-  pageSize,
-  shopFrom,
-  weeklyFrom,
-} from "./model";
+import { amount, date, pageSize, shopFrom, weeklyFrom } from "./model";
+import { cosmeticStyles } from "./catalog.mjs";
 import {
   Availability,
   Metric,
@@ -148,7 +142,7 @@ export function Profile({
                 ?.filter((item) => item.buyer)
                 .map((item) => (
                   <li key={item.id}>
-                    {liveryStyles[item.style]?.label ?? "Aircraft livery"} ·{" "}
+                    {cosmeticStyles[item.style]?.label ?? "Aircraft cosmetic"} ·{" "}
                     {date(item.bought)}
                     {item.equipped && (
                       <>

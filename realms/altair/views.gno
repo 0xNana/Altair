@@ -42,9 +42,14 @@ func Render(path string) string {
 	case "livery":
 		require(len(parts) == 2, "invalid livery path")
 		pilot := viewPilot(parts[1])
-		if item := catalog[equipped[pilot]]; item != nil {
-			return row("livery", decimal(item.ID), item.Style)
+		loadout := equipped[pilot]
+		var result string
+		for _, id := range []int64{loadout.Paint, loadout.Wings, loadout.Engines, loadout.Tail} {
+			if item := catalog[id]; item != nil {
+				result += row("livery", decimal(item.ID), item.Style)
+			}
 		}
+		return result
 	case "shop":
 		require(len(parts) == 3, "invalid shop path")
 		return renderShop(viewOffset(parts[1]), viewPilot(parts[2]), now)
@@ -125,10 +130,11 @@ func renderDuel(d *Duel) string {
 
 func renderShop(offset int, pilot address, now int64) string {
 	var result string
+	loadout := equipped[pilot]
 	for i := int64(offset)+1; i < nextCosmeticID && i-int64(offset) <= pageSize; i++ {
 		item := catalog[i]
 		result += row("item", decimal(item.ID), item.Style, decimal(item.Price), decimal(item.StartsAt),
-			decimal(item.EndsAt), strconv.FormatBool(item.available(now)), strconv.FormatBool(equipped[pilot] == i))
+			decimal(item.EndsAt), strconv.FormatBool(item.available(now)), strconv.FormatBool(loadout.item(cosmeticSlot(item.Style)) == i))
 		if p := purchases[purchaseKey(pilot, i)]; p != nil {
 			result += row("purchase", decimal(i), string(p.Buyer), decimal(p.Amount), p.Denom, decimal(p.PurchasedAt))
 		}

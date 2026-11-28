@@ -137,3 +137,58 @@ Published and initialized `gno.land/r/g1x04egarktyuyllspydk53kfpeamwgksfkqv5ms/c
 - [x] Onyx dry runs passed for a 1,000 ugnot livery purchase, a 53 ugnot duel invite, and a sponsored weekly score. The verifier reported both modes ready against v2. Set initial sponsorship limits of 15,000,000 gas, 15,000 ugnot fee, and 2,000,000 ugnot maximum storage deposit where the root settings were empty. The public frontend and verifier endpoints remain release work.
 
 - [x] Gno tests and lint, unit tests, typecheck, lint, format, production build, and the economy browser test passed. The Chrome regression suite passed with retries enabled. Two tests timed out on their first attempt in that run and passed on retry.
+
+## Public Vercel and Fly deployment
+
+Deployed the [public game](https://altair-strait-run.vercel.app/app) to a dedicated Vercel project with the Onyx v2 realm and [Fly verifier](https://altair-strait-run-verifier.fly.dev). A single Machine in London runs the Node verifier with a checksum-verified gnokey build and an encrypted persistent volume. Its signing keys were generated on that volume. The deployer funded the hosted sponsor with 10 test GNOT and registered both new signing identities in the v2 realm.
+
+| Action                         | Onyx transaction hash                                              |
+| ------------------------------ | ------------------------------------------------------------------ |
+| Fund hosted weekly sponsor     | `FAC2276665D8BE5756C67C764809DA28ECED19ACCD7518D997C447BB2A854AC9` |
+| Register hosted weekly sponsor | `65989AD3EC33C6DA4BB4E89FC1EEBE074D1A74E658F1D9EDCB767BED2ABE8585` |
+| Register hosted duel verifier  | `57FDCE14433E8873AC9F8D70D8D86065CBB17FA665A6BA4585195F1BF760C3AD` |
+
+The public Fly readiness check reported both modes ready and accepted the Vercel origin. The Fly Machine signed and simulated a sponsored weekly flight on Onyx using 8,174,608 gas. Chrome launched and paused practice, read the live weekly and shop views, and reached the Adena connection and duel creation controls. The hosted two-wallet Adena transactions are still open.
+
+- [x] Unit tests, typecheck, production build, lint, formatting, Fly config validation, and the local container startup check passed. The build still reports its renderer chunk-size warning.
+- [ ] The full installed Chrome regression run had seven passes and one timing failure in the existing 3D practice test. The isolated run also timed out. The pinned Playwright Chromium executable was unavailable. A separate smoke test launched and paused a practice flight on the public site.
+
+## GNOT livery shop
+
+Published the redesigned [Livery Shop](https://altair-strait-run.vercel.app/app/shop) on Vercel. The previews are rendered from the Strait Run aircraft model. Live catalog prices, purchase review, and owned-item receipts use exact decimal GNOT display. The three current Onyx prices are 0.001 GNOT for Azure, 0.0015 GNOT for Ember, and 0.002 GNOT for Frost. Checkout sends the native ugnot principal from the catalog to Adena and explains that the wallet shows fees separately. Unconnected players can connect Adena from the purchase review.
+
+- [x] Verified all three previews, prices, and wallet entry on the public Vercel shop at 320px and 1440px. Local browser checks verified purchase, duplicate payment rollback, and equip against native Gno transactions.
+- [x] Passed unit tests, typecheck, build, lint, and formatting. All eight Chrome regression tests completed, with one practice test passing on retry. The build retains the renderer chunk-size warning.
+
+- [x] The full native economy test passed when rerun by itself, including the ranked-flight submission step that timed out during the concurrent run.
+
+## Aircraft shop and loadouts on Onyx
+
+Published `competition/v3` and promoted the Vercel build for the [Aircraft Shop](https://altair-strait-run.vercel.app/app/shop). Paint, wings, engines, and tail equip independently. Each stock option is included and can reset its own slot. Practice, weekly flights, and duels freeze a pilot's equipped appearance at launch. The catalog contains 13 paid items at 2–10 GNOT, including Azure at 2 GNOT, Ember at 3 GNOT, and Frost at 5 GNOT.
+
+| Action                                                 | Onyx transaction hash                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------ |
+| Publish competition v3                                 | `C5550DC79A749FF4B952A02A305B4238DC72E023D66D7C8D0A3573147E81783C` |
+| Open the current week and authorize the hosted sponsor | `FD6D758700DBD5092C8B7BA575BCC543A712CE2E119A0388E569E718FA483DB0` |
+| Register the hosted duel verifier                      | `EEBA4E7176BC40BCD744D01927D64FAF4130BF9D3C3C59CBCE43A8A2B11DB2BE` |
+| List the final paid item                               | `78993AB8DDA326FC8CADCB0FB016B9D274FB38B2F3B3AF407C93FC836307D50F` |
+| Pause v2 entries                                       | `8AEB174CFED9E4FB7AF17A048C207212188EEFCA7744852181F72B9EBF1EB9C4` |
+
+Verified v2 had zero shop sales, scores, or duels before and after pausing entries. Fly reported both verifier modes ready on v3, using the existing signer volume.
+
+- [x] Passed Gno tests and lint, unit tests, typecheck, build, lint, formatting, and all eight browser regression tests. The build reports the existing renderer chunk-size warning.
+
+- [x] Verified every item and price, all four stock options, checkout, and the weekly sponsor entry on the published site in Chrome. Onyx signed dry runs accepted Azure at 2 GNOT and Halo Exhaust at 10 GNOT. The native economy test bought and equipped an item in every slot, reset stock engines independently, and verified duplicate payment rollback, duel settlement, and sponsored weekly scoring.
+
+## Shared landing and Flight Deck theme
+
+Published shared charcoal colors and artwork gradients for the landing page and Flight Deck on Vercel. Both surfaces use `#101317` for the base and artwork tint, `#13171C` for the header and sidebar, and `#191E24` for cards.
+
+- [x] Chrome confirmed matching rendered surfaces and gradients at 320px, 640px, 800px, and 1440px locally and at 390px and 1440px on Vercel. Unit tests, typecheck, production build, lint, formatting, and all eight Chrome regression tests passed. The build reports the existing renderer chunk-size warning.
+
+## Cart checkout
+
+Added a session cart across the four shop categories and a checkout with item removal, exact GNOT totals, and a single Adena approval. Checkout revalidates availability, ownership, and prices before requesting approval. All item calls share one native transaction. A declined approval keeps the cart intact. A submitted cart stays locked while its receipt is checked and clears after a confirmed purchase.
+
+- [x] Passed unit tests, typecheck, build, lint, formatting, and the native browser economy suite. A local Gno checkout bought four items in a single transaction for 28 GNOT. A batch that included an owned item reverted the other purchase and all item payments. Chrome verified cart totals, removal, and persistence at 320px and 1440px.
+- [ ] The full Onyx catalog dry run reported insufficient coins. The Vercel deployment and final browser regression run were blocked before execution by the automatic approval review usage limit.

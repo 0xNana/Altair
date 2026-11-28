@@ -26,13 +26,13 @@ const activities = [
   {
     href: "/app/shop",
     title: "Shop",
-    description: "Browse and equip aircraft paint schemes.",
+    description: "Browse paint, wings, engines, and tail upgrades.",
     Icon: Palette,
   },
   {
     href: "/app/pilot",
     title: "Pilot Profile",
-    description: "Look up scores, duel history, and owned liveries.",
+    description: "Look up scores, duel history, and owned aircraft cosmetics.",
     Icon: CircleUserRound,
   },
 ];

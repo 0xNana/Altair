@@ -12,6 +12,7 @@ export const configured = Boolean(
 );
 export const addressPattern = /^g1[023456789acdefghjklmnpqrstuvwxyz]{38}$/;
 const hashPattern = /^[\da-fA-F]{64}$/;
+export const shopCartKey = `altair-cart:${chainId}:${realm}`;
 
 type WalletResult<T> = {
   code: number;
@@ -21,19 +22,18 @@ type WalletResult<T> = {
 };
 type Account = { address: string; chainId: string };
 type Call = {
-  messages: [
-    {
-      type: "/vm.m_call";
-      value: {
-        caller: string;
-        send: string;
-        pkg_path: string;
-        func: string;
-        args: string[];
-      };
-    },
-  ];
+  messages: {
+    type: "/vm.m_call";
+    value: {
+      caller: string;
+      send: string;
+      pkg_path: string;
+      func: string;
+      args: string[];
+    };
+  }[];
 };
+export type ContractCall = { fn: string; args: string[]; amount: bigint };
 
 interface Adena {
   AddEstablish(name: string): Promise<WalletResult<unknown>>;
@@ -183,15 +183,11 @@ export function transactionLink(hash: string) {
   return rpc ? rpcUrl("tx?hash=0x" + hashForLink(hash)).href : undefined;
 }
 
-export async function submitCall(
-  address: string,
-  fn: string,
-  args: string[],
-  amount: bigint,
-  pending: (hash: string) => void,
-) {
-  if (!configured || !realm)
+export async function sendCalls(address: string, calls: ContractCall[]) {
+  const packagePath = realm;
+  if (!configured || !packagePath)
     throw new Error("The game network has not been configured.");
+  if (!calls.length) throw new Error("There are no items to check out.");
   await checkNetwork();
   const current = await readAccount();
   if (current.address !== address || current.chainId !== chainId) {
@@ -200,45 +196,59 @@ export async function submitCall(
     );
   }
   const response = await wallet().DoContract({
-    messages: [
-      {
-        type: "/vm.m_call",
-        value: {
-          caller: address,
-          send: amount > 0n ? amount + "ugnot" : "",
-          pkg_path: realm,
-          func: fn,
-          args,
-        },
+    messages: calls.map(({ fn, args, amount }) => ({
+      type: "/vm.m_call",
+      value: {
+        caller: address,
+        send: amount > 0n ? amount + "ugnot" : "",
+        pkg_path: packagePath,
+        func: fn,
+        args,
       },
-    ],
+    })),
   });
   if (response.code !== 0 || !response.data?.hash) {
     throw new Error(
       response.message || "Adena did not return a transaction hash.",
     );
   }
-  const hash = hashForLink(response.data.hash);
+  return hashForLink(response.data.hash);
+}
+
+export class TransactionRejected extends Error {}
+
+export async function checkDelivery(hash: string, signal?: AbortSignal) {
+  try {
+    const result = await rpcResult<{
+      height: string;
+      tx_result: { ResponseBase: { Error?: unknown; Log?: string } };
+    }>("tx", { hash: "0x" + hashForLink(hash), prove: "false" }, signal);
+    const delivery = result.tx_result?.ResponseBase;
+    if (!/^[1-9]\d*$/.test(result.height) || !delivery)
+      throw new Error("The RPC returned an invalid delivery response.");
+    if (delivery.Error)
+      throw new TransactionRejected(
+        delivery.Log || "The network rejected the transaction.",
+      );
+    return true;
+  } catch (error) {
+    if (error instanceof RpcError && error.missingTransaction) return false;
+    throw error;
+  }
+}
+
+export async function submitCall(
+  address: string,
+  fn: string,
+  args: string[],
+  amount: bigint,
+  pending: (hash: string) => void,
+) {
+  const hash = await sendCalls(address, [{ fn, args, amount }]);
   pending(hash);
   for (let attempt = 0; attempt < 4; attempt++) {
-    try {
-      const result = await rpcResult<{
-        height: string;
-        tx_result: { ResponseBase: { Error?: unknown; Log?: string } };
-      }>("tx", { hash: "0x" + hash, prove: "false" });
-      const delivery = result.tx_result?.ResponseBase;
-      if (!/^[1-9]\d*$/.test(result.height) || !delivery)
-        throw new Error("The RPC returned an invalid delivery response.");
-      if (delivery.Error)
-        throw new Error(
-          delivery.Log || "The network rejected the transaction.",
-        );
-      return true;
-    } catch (error) {
-      if (!(error instanceof RpcError && error.missingTransaction)) throw error;
-      if (attempt < 3)
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-    }
+    if (await checkDelivery(hash)) return true;
+    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 1500));
   }
   return false;
 }

@@ -20,7 +20,7 @@ import {
 import { Duel } from "./Duel";
 import { FlightDeck } from "./FlightDeck";
 import { FrontPage } from "./FrontPage";
-import { liveryFrom, statusFrom } from "./model";
+import { loadoutFrom, statusFrom } from "./model";
 import { Profile } from "./Profile";
 import { Shop } from "./Shop";
 import { message, useView } from "./views";
@@ -54,13 +54,15 @@ export function Altair() {
     statusFrom,
   );
   const pilot = account?.address;
-  const practicePilot = params.get("pilot");
-  const practiceLivery = useView(
-    practice && practicePilot && addressPattern.test(practicePilot)
-      ? "livery/" + practicePilot
+  const flightPilot = practice ? params.get("pilot") : pilot;
+  const validFlightPilot = flightPilot && addressPattern.test(flightPilot);
+  const loadout = useView(
+    (practice || current === "/app/weekly" || current === "/app/duel") &&
+      validFlightPilot
+      ? "livery/" + flightPilot
       : undefined,
     revision,
-    liveryFrom,
+    loadoutFrom,
   );
   const canWrite = Boolean(
     configured && pilot && account?.chainId === chainId && !inFlight.current,
@@ -162,20 +164,31 @@ export function Altair() {
 
   let body: ReactNode;
   if (practice) {
-    body = (
-      <Suspense
-        fallback={
-          <main className="altair-page" id="main" tabIndex={-1} role="status">
-            Loading Strait Run…
-          </main>
-        }
-      >
-        <Practice paint={practiceLivery.data?.paint} />
-      </Suspense>
-    );
+    body =
+      configured && validFlightPilot && !loadout.data && !loadout.error ? (
+        <main className="altair-page" id="main" tabIndex={-1} role="status">
+          Loading equipped aircraft…
+        </main>
+      ) : (
+        <Suspense
+          fallback={
+            <main className="altair-page" id="main" tabIndex={-1} role="status">
+              Loading Strait Run…
+            </main>
+          }
+        >
+          {loadout.error && (
+            <p className="altair-feedback" role="status">
+              Equipped aircraft unavailable. Practice will use stock parts.
+            </p>
+          )}
+          <Practice appearance={loadout.data?.appearance} />
+        </Suspense>
+      );
   } else if (current === "/app/weekly") {
     body = (
       <Weekly
+        appearance={loadout.data?.appearance}
         connect={connect}
         connecting={connecting}
         pilotOnNetwork={Boolean(pilot && account?.chainId === chainId)}
@@ -191,6 +204,7 @@ export function Altair() {
   } else if (current === "/app/duel") {
     body = (
       <Duel
+        appearance={loadout.data?.appearance}
         status={chain.data}
         pilot={pilot}
         revision={revision}
@@ -202,6 +216,9 @@ export function Altair() {
   } else if (current === "/app/shop") {
     body = (
       <Shop
+        checkout={params.has("checkout")}
+        connect={connect}
+        connecting={connecting}
         status={chain.data}
         pilot={pilot}
         revision={revision}

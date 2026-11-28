@@ -1,3 +1,10 @@
+import {
+  cosmeticStyles,
+  stockAppearance,
+  ugnotPerGnot,
+  type CosmeticSlot,
+} from "./catalog.mjs";
+
 export type Rows = string[][];
 export const pageSize = 20;
 export const maxStake = 4_611_686_018_427_387_903n;
@@ -186,6 +193,16 @@ export function amount(number: string | bigint) {
   return BigInt(number).toLocaleString("en-US") + " ugnot";
 }
 
+export function gnotAmount(ugnot: string | bigint) {
+  const micro = BigInt(ugnot);
+  const whole = (micro / ugnotPerGnot).toLocaleString("en-US");
+  const fraction = (micro % ugnotPerGnot)
+    .toString()
+    .padStart(6, "0")
+    .replace(/0+$/, "");
+  return (fraction ? whole + "." + fraction : whole) + " GNOT";
+}
+
 export function date(seconds: number) {
   return (
     new Intl.DateTimeFormat("en-GB", {
@@ -196,13 +213,14 @@ export function date(seconds: number) {
   );
 }
 
-export const liveryStyles: Record<string, { label: string; paint: number }> = {
-  azure: { label: "Azure livery", paint: 0x65bee8 },
-  ember: { label: "Ember livery", paint: 0xe99366 },
-  frost: { label: "Frost livery", paint: 0xd4e8ed },
-};
-
-export function liveryFrom(rows: Rows) {
-  const style = rows.find(([kind]) => kind === "livery")?.[2];
-  return style ? liveryStyles[style] : undefined;
+export function loadoutFrom(rows: Rows) {
+  const appearance = { ...stockAppearance };
+  const selected: Partial<Record<CosmeticSlot, string>> = {};
+  for (const [kind, id, style] of rows) {
+    const cosmetic = cosmeticStyles[style];
+    if (kind !== "livery" || !cosmetic) continue;
+    appearance[cosmetic.slot] = cosmetic.value;
+    selected[cosmetic.slot] = id;
+  }
+  return { appearance, selected };
 }

@@ -35,6 +35,7 @@ const duelRules =
 
 export function Duel({
   status,
+  appearance,
   pilot,
   revision,
   canWrite,
@@ -269,6 +270,7 @@ export function Duel({
                     fallback={<p role="status">Loading the flight stage…</p>}
                   >
                     <RankedFlight
+                      appearance={appearance}
                       seed={duel.seed}
                       submit={async (frames) => {
                         const attested = await verifyDuel(

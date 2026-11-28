@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import type { AircraftAppearance } from "../src/arcade/aircraft-appearance";
 import { FlightStage } from "../src/arcade/FlightStage";
 import {
   flightEnvironments,
@@ -6,7 +7,7 @@ import {
 } from "../src/arcade/flight-environments";
 import { useFlightAudio } from "../src/arcade/flight-audio";
 
-export function Practice({ paint }: { paint?: number }) {
+export function Practice({ appearance }: { appearance?: AircraftAppearance }) {
   const audio = useFlightAudio();
   const [environment, selectEnvironment] = useState<FlightEnvironment>(
     flightEnvironments.goldenHour,
@@ -14,25 +15,16 @@ export function Practice({ paint }: { paint?: number }) {
   const [flight, setFlight] = useState<{
     launch: number;
     environment: FlightEnvironment;
-    paint?: number;
+    appearance?: AircraftAppearance;
   }>({ launch: 0, environment });
-
-  const appearance = useMemo(
-    () =>
-      flight.paint === undefined
-        ? undefined
-        : {
-            paint: flight.paint,
-            wings: 0,
-            engines: 0,
-            tail: 0,
-          },
-    [flight.paint],
-  );
 
   function launch() {
     audio.unlock();
-    setFlight(({ launch }) => ({ launch: launch + 1, environment, paint }));
+    setFlight(({ launch }) => ({
+      launch: launch + 1,
+      environment,
+      appearance,
+    }));
   }
 
   return (
@@ -43,7 +35,7 @@ export function Practice({ paint }: { paint?: number }) {
         launch={flight.launch}
         onLaunch={launch}
         environment={flight.environment}
-        appearance={appearance}
+        appearance={flight.appearance}
         audio={audio}
         practiceOptions={
           <fieldset className="flight-environments">

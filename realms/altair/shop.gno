@@ -5,7 +5,54 @@ import (
 	"time"
 )
 
-var equipped = make(map[address]int64)
+type Loadout struct {
+	Paint, Wings, Engines, Tail int64
+}
+
+var equipped = make(map[address]Loadout)
+
+func cosmeticSlot(style string) string {
+	switch style {
+	case "azure", "ember", "frost", "signal-red", "solar-gold", "glacier-blue", "arctic-white", "carbon-black":
+		return "paint"
+	case "broad-sweep", "short-sweep":
+		return "wings"
+	case "halo-exhaust", "ember-exhaust":
+		return "engines"
+	case "twin-scythe":
+		return "tail"
+	}
+	return ""
+}
+
+func (loadout Loadout) item(slot string) int64 {
+	switch slot {
+	case "paint":
+		return loadout.Paint
+	case "wings":
+		return loadout.Wings
+	case "engines":
+		return loadout.Engines
+	case "tail":
+		return loadout.Tail
+	}
+	return 0
+}
+
+func (loadout *Loadout) set(slot string, id int64) {
+	switch slot {
+	case "paint":
+		loadout.Paint = id
+	case "wings":
+		loadout.Wings = id
+	case "engines":
+		loadout.Engines = id
+	case "tail":
+		loadout.Tail = id
+	default:
+		panic("unknown aircraft slot")
+	}
+}
 
 type Cosmetic struct {
 	ID int64
@@ -44,7 +91,7 @@ func ListCosmetic(cur realm, style string, price, startsAt, endsAt int64) int64 
 	}
 	require(firstSeason > 0 && startsAt >= firstSeasonOpenedAt &&
 		endsAt > startsAt && price > 0, "invalid cosmetic schedule or price")
-	require(style == "azure" || style == "ember" || style == "frost", "unknown presentation-only livery")
+	require(cosmeticSlot(style) != "", "unknown aircraft cosmetic")
 	id := nextCosmeticID
 	nextCosmeticID = checkedAdd(id, 1)
 	catalog[id] = &Cosmetic{ID: id, Style: style, Price: price, StartsAt: startsAt, EndsAt: endsAt, Enabled: true}
@@ -76,8 +123,23 @@ func BuyCosmetic(cur realm, id int64) {
 func EquipCosmetic(cur realm, id int64) {
 	runtime.AssertOriginCall()
 	pilot := paidCaller(cur, 0)
-	require(id == 0 || purchases[purchaseKey(pilot, id)] != nil, "cosmetic is not owned")
-	equipped[pilot] = id
+	slot := "paint"
+	if id != 0 {
+		require(purchases[purchaseKey(pilot, id)] != nil, "cosmetic is not owned")
+		slot = cosmeticSlot(catalog[id].Style)
+	}
+	equipSlot(pilot, slot, id)
+}
+
+func ResetCosmetic(cur realm, slot string) {
+	runtime.AssertOriginCall()
+	equipSlot(paidCaller(cur, 0), slot, 0)
+}
+
+func equipSlot(pilot address, slot string, id int64) {
+	loadout := equipped[pilot]
+	loadout.set(slot, id)
+	equipped[pilot] = loadout
 }
 
 func (item *Cosmetic) available(now int64) bool {

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { configured, readView } from "./chain";
 import { pageSize, type statusFrom, type Rows } from "./model";
+import type { AircraftAppearance } from "../src/arcade/aircraft-appearance";
 
 type Action = (fn: string, args: string[], amount?: bigint) => Promise<void>;
 
@@ -9,6 +10,7 @@ export type ViewProps = {
   status?: Status;
   revision: number;
   pilot?: string;
+  appearance?: AircraftAppearance;
   canWrite: boolean;
   action: Action;
 };

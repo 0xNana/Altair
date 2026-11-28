@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { FlightStage } from "../src/arcade/FlightStage";
 import { useFlightAudio } from "../src/arcade/flight-audio";
+import type { AircraftAppearance } from "../src/arcade/aircraft-appearance";
 
 export function bytesToHex(bytes: Uint8Array) {
   return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join(
@@ -10,15 +11,17 @@ export function bytesToHex(bytes: Uint8Array) {
 
 export function RankedFlight({
   seed,
+  appearance,
   mode = "duel",
   submit,
 }: {
   seed: number;
+  appearance?: AircraftAppearance;
   mode?: "duel" | "weekly";
   submit: (replay: string) => Promise<void>;
 }) {
   const audio = useFlightAudio();
-  const [launch, setLaunch] = useState(0);
+  const [flight, setFlight] = useState<{ appearance?: AircraftAppearance }>();
   const [replay, setReplay] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,13 +47,13 @@ export function RankedFlight({
 
   return (
     <div className="altair-practice">
-      {launch ? (
+      {flight ? (
         <FlightStage
-          key={launch}
-          launch={launch}
+          launch={1}
           seed={seed}
+          appearance={flight.appearance}
           onLaunch={() => {
-            setLaunch(0);
+            setFlight(undefined);
             setReplay("");
           }}
           onReplay={capture}
@@ -60,7 +63,7 @@ export function RankedFlight({
         <button
           onClick={() => {
             audio.unlock();
-            setLaunch(1);
+            setFlight({ appearance });
           }}
         >
           {mode === "weekly" ? "Launch weekly flight" : "Launch duel flight"}

@@ -213,4 +213,7 @@ const server = createServer(
   },
 );
 
-server.listen(Number(env.ALTAIR_VERIFIER_PORT ?? "4191"), "127.0.0.1");
+server.listen(
+  Number(env.ALTAIR_VERIFIER_PORT ?? "4191"),
+  env.ALTAIR_VERIFIER_HOST ?? "127.0.0.1",
+);

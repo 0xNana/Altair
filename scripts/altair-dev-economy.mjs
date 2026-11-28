@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { cosmeticStyles, ugnotPerGnot } from "../apps/web/altair/catalog.mts";
 
 const pilots = [...new Set(process.argv.slice(2))];
 if (
@@ -150,9 +151,10 @@ try {
   const schedule = [
     ["Configure", [sponsor, deployer, week]],
     ["SetDuelVerifier", [duelKey]],
-    ["ListCosmetic", ["azure", 1000, 0, opens + 4 * weekLength]],
-    ["ListCosmetic", ["ember", 1500, 0, opens + 4 * weekLength]],
-    ["ListCosmetic", ["frost", 2000, 0, opens + 4 * weekLength]],
+    ...Object.entries(cosmeticStyles).map(([style, { gnot }]) => [
+      "ListCosmetic",
+      [style, BigInt(gnot) * ugnotPerGnot, 0, opens + 4 * weekLength],
+    ]),
   ];
   const genesis = join(workspace, "transactions.jsonl");
   writeFileSync(

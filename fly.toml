@@ -1,0 +1,40 @@
+app = "altair-strait-run-verifier"
+primary_region = "lhr"
+
+[build]
+  dockerfile = "apps/altair-verifier/Dockerfile"
+
+[env]
+  ALTAIR_CHAIN_ID = "onyx-1"
+  ALTAIR_REALM = "gno.land/r/g1x04egarktyuyllspydk53kfpeamwgksfkqv5ms/competition/v3"
+  ALTAIR_RPC = "https://rpc.onyx.testnets.gno.land:443"
+  ALTAIR_BROWSER_ORIGIN = "https://altair-strait-run.vercel.app"
+  ALTAIR_VERIFIER_HOST = "0.0.0.0"
+  ALTAIR_VERIFIER_PORT = "4191"
+  ALTAIR_WEEKLY_GAS_WANTED = "15000000"
+  ALTAIR_WEEKLY_GAS_FEE = "15000ugnot"
+  ALTAIR_WEEKLY_MAX_DEPOSIT = "2000000ugnot"
+
+[[mounts]]
+  source = "altair_signers"
+  destination = "/data"
+
+[http_service]
+  internal_port = 4191
+  force_https = true
+  auto_start_machines = true
+  auto_stop_machines = "off"
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/status"
+    interval = "30s"
+    timeout = "8s"
+    grace_period = "25s"
+    [http_service.checks.headers]
+      Origin = "https://altair-strait-run.vercel.app"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
