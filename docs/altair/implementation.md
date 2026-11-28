@@ -205,3 +205,9 @@ Adapted the previous Hermes shop into the Altair shop shell. The hangar uses the
 - [x] Removed the hangar header’s “Go to checkout” shortcut. The native economy suite verified the inline checkout. Unit tests, typecheck, production build, lint, formatting, and all eight Chrome regression tests passed.
 
 - [x] Published GitHub commit `445bc0a` to [Vercel production](https://altair-strait-run.vercel.app/app/shop). Chrome verified the live catalog, cart totals, removal, reload persistence, and Adena checkout entry at 390px and 1440px. The header checkout shortcut is absent. The production smoke test used the cart without submitting a transaction.
+
+## Tavern submission handoff
+
+- [x] Verified the [Onyx realm](https://onyx.testnets.gno.land/r/g1x04egarktyuyllspydk53kfpeamwgksfkqv5ms/competition/v3:status) and its public weekly view. Onyx confirmed the realm publication at block 1,457,642. The hosted game responded successfully, and the verifier reported weekly scoring and duels ready.
+- [x] Updated the root README with player instructions, the Onyx deployment and realm source, local setup, and checks. Drafted the unrecorded demo script in the ignored internal docs.
+- [x] Unit tests, typecheck, production build, formatting, and all eight Chrome tests passed. The production build reported the existing aircraft model bundle-size warning.
