@@ -119,4 +119,4 @@ From the repository root, use `fly deploy --config fly.toml --ha=false` for upda
 - **Verifier.** Gno checks realm eligibility and validates the duel Ed25519 signature over network, realm, pilot, mode, contest ID, seed, ruleset, score, replay SHA-256, and expiry. The off-chain verifier independently replays every tick and can misreport scores or withhold attestations. A valid input stream can be automated. The verifier cannot withdraw escrow or choose a payout address.
 - **Administration.** The deployer can publish future shares, rotate verifier identities and cosmetics, and pause entries. Settlement and claims stay open during pause. Published shares, accepted scores, and recorded credits have no admin rewrite path.
 
-[Architecture](architecture.md) · [Implementation status](implementation.md) · [Public release checklist](release-checklist.md)
+[Architecture](architecture.md) · [Public release checklist](release-checklist.md)

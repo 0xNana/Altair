@@ -31,4 +31,4 @@ Money-bearing transitions require direct participant wallet calls and exact atta
 
 ## Phase A gate
 
-Native deposits, rollback, payouts, Adena, and live RPC behavior require runtime verification before enabling testnet payments. The implementation log records the current verification results.
+Native deposits, rollback, payouts, Adena, and live RPC behavior require runtime verification before enabling testnet payments.

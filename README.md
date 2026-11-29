@@ -75,10 +75,10 @@ The production build is written to `apps/web/altair/dist/`. To use an installed 
 | [`packages/simulation`](packages/simulation)   | Shared deterministic Strait Run simulation                     |
 | [`apps/altair-verifier`](apps/altair-verifier) | Replay verification, weekly sponsorship, and duel attestations |
 | [`realms/altair`](realms/altair)               | Gno competition realm and realm tests                          |
-| [`docs/altair`](docs/altair)                   | Setup, architecture, and implementation status                 |
+| [`docs/altair`](docs/altair)                   | Setup and architecture                                         |
 
-[Operator guide](docs/altair/README.md) · [Implementation log](docs/altair/implementation.md)
+[Operator guide](docs/altair/README.md)
 
 ## License
 
-The repository currently has no stated project license. [Release checklist and asset attribution](docs/altair/release-checklist.md)
+Altair’s project code and documentation are licensed under the [MIT License](LICENSE). Third-party assets and dependencies are subject to their respective terms.
